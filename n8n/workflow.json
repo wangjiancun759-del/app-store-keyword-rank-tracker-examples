@@ -1,0 +1,152 @@
+{
+  "name": "Daily App Store and Google Play keyword rank changes to Slack (Apify ASO Keyword Rank Tracker)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "id": "5c9b1e20-0001-4b8c-9d14-000000000001",
+      "name": "Every day",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/duongtuanvu1111~app-store-keyword-rank-tracker/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"apps\": [\n    \"your App Store id or URL\",\n    \"your.android.package\",\n    \"competitor id or package\"\n  ],\n  \"keywords\": [\n    \"your keyword\",\n    \"another keyword\"\n  ],\n  \"countries\": [\n    \"us\",\n    \"gb\"\n  ],\n  \"maxDepth\": 50,\n  \"onlyChanges\": true\n}",
+        "options": {
+          "timeout": 310000
+        }
+      },
+      "id": "5c9b1e20-0002-4b8c-9d14-000000000002",
+      "name": "Run Keyword Rank Tracker",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Apify API token (Header Auth: Authorization = Bearer <token>)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "7a2e4c10-0003-4b8c-9d14-0000000000c1",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "error",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5c9b1e20-0003-4b8c-9d14-000000000003",
+      "name": "Rank row (not error)?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#aso",
+          "mode": "name"
+        },
+        "text": "={{ $json.store === 'ios' ? 'App Store' : 'Google Play' }} {{ $json.country.toUpperCase() }} *{{ $json.keyword }}*: {{ $json.appName }} {{ $json.status }} {{ $json.previousRank ?? '-' }} -> {{ $json.rank ?? 'not in top ' + $json.resultsChecked }}\n{{ $json.url }}",
+        "otherOptions": {}
+      },
+      "id": "5c9b1e20-0004-4b8c-9d14-000000000004",
+      "name": "Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        -100
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Slack account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every day": {
+      "main": [
+        [
+          {
+            "node": "Run Keyword Rank Tracker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Keyword Rank Tracker": {
+      "main": [
+        [
+          {
+            "node": "Rank row (not error)?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rank row (not error)?": {
+      "main": [
+        [
+          {
+            "node": "Slack",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
